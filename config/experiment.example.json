@@ -1,0 +1,21 @@
+{
+  "dataset": "dataset/wikipedia/airplane.csv.gz",
+  "models": [
+    "Mean",
+    "pomodel"
+  ],
+  "output": "outputs/results.json",
+  "tuned_params": "outputs/params.json",
+  "missing_rates": [0.1],
+  "seeds": [0, 1, 2, 3, 4],
+  "trials": 20,
+  "tuning_seed": 10042,
+  "tuning_split_seeds": [
+    100, 101, 102
+  ],
+  "validation_rate": 0.1,
+  "objective": "MAE",
+  "device": "cpu",
+  "threads": 12,
+  "feature_dropout_rate": 0.98
+}

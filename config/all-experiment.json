@@ -1,0 +1,19 @@
+{
+  "datasets": [
+    {"name": "wiki-airplane", "path": "dataset/wikipedia/airplane.csv.gz"},
+    {"name": "wiki-idol", "path": "dataset/wikipedia/idol.csv.gz"}
+  ],
+  "models": ["Mean", "Lerp", "TRMF", "DLinear", "SAITS", "ImputeFormer", "PatchTST", "ModernTCN", "TimeMixerPP", "pomodel"],
+  "output": "outputs/all-results.json",
+  "tuned_params": "outputs/all-params.json",
+  "missing_rates": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+  "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "trials": 100,
+  "tuning_seed": 42,
+  "tuning_split_seeds": [100, 101, 102],
+  "validation_rate": 0.1,
+  "objective": "MAE",
+  "device": "cuda",
+  "threads": 30,
+  "feature_dropout_rate": 0.98
+}

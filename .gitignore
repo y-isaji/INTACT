@@ -1,0 +1,9 @@
+# dataset
+*.csv.gz
+
+# local settings
+.vscode/
+.DS_Store
+
+# cache
+__pycache__/
