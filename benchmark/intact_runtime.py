@@ -1,4 +1,4 @@
-"""Shared CountLV data preparation and optimizer runtime helpers."""
+"""Shared Intact data preparation and optimizer runtime helpers."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from typing import Any
 import numpy as np
 
 
-COUNTLV_MODELS = {"pomodel", "nbmodel"}
+INTACT_MODELS = {"pomodel", "nbmodel"}
 
-DEFAULT_COUNTLV_PARAMS: dict[str, dict[str, Any]] = {
+DEFAULT_INTACT_PARAMS: dict[str, dict[str, Any]] = {
     "pomodel": {
         "c_rank": 10,
         "z_rank": 10,
@@ -41,15 +41,15 @@ DEFAULT_COUNTLV_PARAMS: dict[str, dict[str, Any]] = {
 }
 
 
-CountLVData = tuple[np.ndarray, np.ndarray, np.ndarray]
+IntactData = tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
 @dataclass(frozen=True)
-class PreparedCountLVData:
-    """CountLV tensors plus the coordinates needed to restore matrix output."""
+class PreparedIntactData:
+    """Intact tensors plus the coordinates needed to restore matrix output."""
 
-    full_data: CountLVData
-    train_data: CountLVData
+    full_data: IntactData
+    train_data: IntactData
     feature_coordinates: np.ndarray
     mode_count: int
     values_shape: tuple[int, int]
@@ -69,7 +69,7 @@ class PreparedCountLVData:
 
 
 @dataclass
-class CountLVState:
+class IntactState:
     """Mutable optimizer state used by the regular and diagnostic runners."""
 
     name: str
@@ -79,9 +79,9 @@ class CountLVState:
     rng: np.random.Generator
 
 
-def validate_countlv_params(name: str, params: dict[str, Any]) -> None:
-    if name not in COUNTLV_MODELS:
-        raise ValueError(f"unsupported CountLV model: {name}")
+def validate_intact_params(name: str, params: dict[str, Any]) -> None:
+    if name not in INTACT_MODELS:
+        raise ValueError(f"unsupported Intact model: {name}")
     required = {
         "c_rank",
         "z_rank",
@@ -118,21 +118,21 @@ def validate_countlv_params(name: str, params: dict[str, Any]) -> None:
         raise ValueError(f"{name}.frac must be in (0, 1]")
 
 
-def merged_countlv_params(name: str, overrides: dict[str, Any]) -> dict[str, Any]:
-    if name not in COUNTLV_MODELS:
+def merged_intact_params(name: str, overrides: dict[str, Any]) -> dict[str, Any]:
+    if name not in INTACT_MODELS:
         raise ValueError(f"diagnostic modes only support pomodel/nbmodel: {name}")
-    params = {**DEFAULT_COUNTLV_PARAMS[name], **overrides}
-    validate_countlv_params(name, params)
+    params = {**DEFAULT_INTACT_PARAMS[name], **overrides}
+    validate_intact_params(name, params)
     return params
 
 
-def prepare_countlv_data(
+def prepare_intact_data(
     values: np.ndarray,
     train_observed: np.ndarray,
     seasonality: np.ndarray | None,
     feature_coordinates: np.ndarray | None,
-) -> PreparedCountLVData:
-    """Convert a time-by-feature matrix into CountLV's sparse tensor format."""
+) -> PreparedIntactData:
+    """Convert a time-by-feature matrix into Intact's sparse tensor format."""
 
     import pandas as pd
 
@@ -149,7 +149,7 @@ def prepare_countlv_data(
 
     time_count, feature_count = values.shape
     if time_count == 0 or feature_count == 0:
-        raise ValueError("CountLV data must have non-empty time and feature axes")
+        raise ValueError("Intact data must have non-empty time and feature axes")
     if feature_coordinates is None:
         coordinates = np.arange(feature_count, dtype=np.int64)[:, None]
     else:
@@ -161,7 +161,7 @@ def prepare_countlv_data(
         if np.any(coordinates < 0):
             raise ValueError("feature_coordinates must be non-negative")
         # A feature subset may retain category codes from the full dataset.
-        # CountLV/pandas codes are local to this run, so make every mode dense.
+        # Intact/pandas codes are local to this run, so make every mode dense.
         coordinates = np.column_stack(
             [
                 np.unique(coordinates[:, mode], return_inverse=True)[1]
@@ -202,14 +202,14 @@ def prepare_countlv_data(
     visible = train_observed.T.reshape(-1)[finite]
     train_series = full_series.loc[visible]
     if full_series.empty:
-        raise ValueError("CountLV data has no finite observations")
+        raise ValueError("Intact data has no finite observations")
     if train_series.empty:
-        raise ValueError("CountLV training data has no observations")
+        raise ValueError("Intact training data has no observations")
 
     full_data = _jit_data(intact.to_dataset(full_series))
     train_raw = _jit_data(intact.to_dataset(train_series))
     train_data = (train_raw[0], train_raw[1], full_data[2])
-    return PreparedCountLVData(
+    return PreparedIntactData(
         full_data=full_data,
         train_data=train_data,
         feature_coordinates=coordinates,
@@ -218,18 +218,18 @@ def prepare_countlv_data(
     )
 
 
-def initialize_countlv(
+def initialize_intact(
     name: str,
-    data: CountLVData,
+    data: IntactData,
     params: dict[str, Any],
     seed: int,
     threads: int,
-) -> CountLVState:
+) -> IntactState:
     import numba
 
     import intact
 
-    validate_countlv_params(name, params)
+    validate_intact_params(name, params)
     if threads <= 0:
         raise ValueError("threads must be positive")
     numba.set_num_threads(threads)
@@ -259,7 +259,7 @@ def initialize_countlv(
             lamb=float(params["lamb"]),
             rng=rng,
         )
-    return CountLVState(
+    return IntactState(
         name=name,
         module=module,
         model=model,
@@ -268,7 +268,7 @@ def initialize_countlv(
     )
 
 
-def countlv_eta(params: dict[str, Any], phase: str, phase_index: int) -> float:
+def intact_eta(params: dict[str, Any], phase: str, phase_index: int) -> float:
     if phase == "warmup":
         eta_0 = float(params.get("warmup_eta_0", params["eta_0"]))
         decay = float(params.get("warmup_decay", params["decay"]))
@@ -276,32 +276,32 @@ def countlv_eta(params: dict[str, Any], phase: str, phase_index: int) -> float:
         eta_0 = float(params["eta_0"])
         decay = float(params["decay"])
     else:
-        raise ValueError(f"unknown CountLV optimizer phase: {phase}")
+        raise ValueError(f"unknown Intact optimizer phase: {phase}")
     return eta_0 * decay / (phase_index + decay)
 
 
-def advance_countlv(
-    state: CountLVState,
-    data: CountLVData,
+def advance_intact(
+    state: IntactState,
+    data: IntactData,
     params: dict[str, Any],
     phase: str,
     phase_index: int,
 ) -> float:
     """Run one optimizer step and return its learning rate."""
 
-    eta = countlv_eta(params, phase, phase_index)
-    apply_countlv_step(state, data, params, phase, eta)
+    eta = intact_eta(params, phase, phase_index)
+    apply_intact_step(state, data, params, phase, eta)
     return eta
 
 
-def apply_countlv_step(
-    state: CountLVState,
-    data: CountLVData,
+def apply_intact_step(
+    state: IntactState,
+    data: IntactData,
     params: dict[str, Any],
     phase: str,
     eta: float,
 ) -> None:
-    """Apply one CountLV step with a precomputed learning rate."""
+    """Apply one Intact step with a precomputed learning rate."""
 
     function = state.module.warmup if phase == "warmup" else state.module.iter
     state.model = function(
@@ -314,8 +314,8 @@ def apply_countlv_step(
     )
 
 
-def reconstruct_countlv(
-    state: CountLVState, data: CountLVData
+def reconstruct_intact(
+    state: IntactState, data: IntactData
 ) -> tuple[np.ndarray, np.ndarray | None]:
     reconstructed = state.module.reconst(data, state.model)
     if state.name == "nbmodel":
@@ -326,7 +326,7 @@ def reconstruct_countlv(
 
 def _jit_data(
     value: tuple[np.ndarray, np.ndarray, np.ndarray],
-) -> CountLVData:
+) -> IntactData:
     index, count, shape = value
     index = np.ascontiguousarray(index, dtype=np.int64)
     count = np.ascontiguousarray(count, dtype=np.float64)

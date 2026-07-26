@@ -16,7 +16,7 @@ class MatrixData:
     time: pd.Index
     features: tuple[str, ...]
     source: str
-    # Integer coordinates for each matrix column. CountLV uses these as
+    # Integer coordinates for each matrix column. Intact uses these as
     # separate tensor modes instead of one flattened categorical feature mode.
     feature_modes: tuple[str, ...] | None = None
     feature_coordinates: np.ndarray | None = None  # (feature, mode)
@@ -87,7 +87,7 @@ def _load_wikipedia(frame: pd.DataFrame, source: Path) -> MatrixData:
         ["project", "article", "access"],
         "views",
         source,
-        # Keep the CountLV mode order as article, language, access while
+        # Keep the Intact mode order as article, language, access while
         # retaining the existing project/article/access feature labels.
         mode_columns=["article", "project", "access"],
     )

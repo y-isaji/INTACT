@@ -1,8 +1,8 @@
 # Intact Preview
 
 Intact provides count time-series factorization and imputation models. The
-repository includes the Poisson and negative-binomial CountLV implementations,
-example notebooks, and a benchmark that compares CountLV with PyPOTS models.
+repository includes the Poisson and negative-binomial Intact implementations,
+example notebooks, and a benchmark that compares Intact with PyPOTS models.
 
 ## TL;DR
 
@@ -30,7 +30,7 @@ Open `example/download.ipynb` to fetch Wikipedia data. Open
 
 | Path | Contents |
 | --- | --- |
-| `intact/` | CountLV model code, latent-factor optimization, and data conversion |
+| `intact/` | Intact model code, latent-factor optimization, and data conversion |
 | `dataset/` | Dataset loaders and the Wikimedia pageview downloader |
 | `example/` | Notebooks for downloading data, fitting `nbmodel`, and plotting results |
 | `benchmark/` | Experiment configuration, masking, tuning, evaluation, metrics, and diagnostics |
@@ -77,7 +77,7 @@ The repository already contains:
 
 ### `example/visualize.ipynb`
 
-This notebook demonstrates the negative-binomial CountLV workflow:
+This notebook demonstrates the negative-binomial Intact workflow:
 
 1. Load the airplane pageview data and add day-of-week seasonality.
 2. Convert the pandas series to Intact's sparse tensor representation.
@@ -110,18 +110,18 @@ The benchmark accepts three input layouts:
 - A generic CSV whose first column contains time labels and whose remaining
   columns contain non-negative numeric values
 
-Wikipedia data keeps article, language, and access as separate CountLV tensor
+Wikipedia data keeps article, language, and access as separate Intact tensor
 modes. The loader also derives day-of-week seasonality.
 
 ### Models
 
 `benchmark/models.py` supplies adapters for the PyPOTS imputers and both
-CountLV models:
+Intact models:
 
 - PyPOTS: `Mean`, `Median`, `Lerp`, `LOCF`, `TRMF`, `DLinear`, `SAITS`,
   `ImputeFormer`, `BRITS`, `CSDI`, `TimesNet`, `PatchTST`, `GRUD`,
   `ModernTCN`, `TimeMixerPP`, `TimeLLM`, and `MOMENT`
-- CountLV: `pomodel` and `nbmodel`
+- Intact: `pomodel` and `nbmodel`
 
 `config/model-space.json` defines the included search spaces and fixed model
 arguments. Use a model object to replace selected arguments with fixed values:
@@ -167,7 +167,7 @@ Important fields:
 | `validation_rate` | Validation fraction |
 | `objective` | Tuning objective: `MAE`, `RMSE`, or `idiv` |
 | `device` | Default PyTorch device, such as `cpu`, `cuda`, or `mps` |
-| `threads` | Numba thread count for CountLV |
+| `threads` | Numba thread count for Intact |
 | `tuning_devices` | One device per tuning split for parallel tuning |
 | `run_devices` | Device pool for parallel evaluation |
 | `run_after_tune` | Run evaluation after tuning |
@@ -232,7 +232,7 @@ The writers replace JSON files atomically. A repeated command skips run IDs
 that the output file already contains, so you can resume an interrupted
 experiment with the same command.
 
-### CountLV diagnostics
+### Intact diagnostics
 
 The CLI also exposes two Wikipedia-specific diagnostic modes:
 
@@ -243,7 +243,7 @@ python -m benchmark scalability path/to/scalability.json
 
 `convergence` records Poisson or negative-binomial loss, reconstruction
 metrics, and optimizer timing at selected SGD checkpoints. `scalability`
-measures CountLV iteration time across thread counts, feature counts, and time
+measures Intact iteration time across thread counts, feature counts, and time
 lengths. Diagnostic JSON files require a Wikipedia dataset path and accept
 `pomodel` or `nbmodel` parameter overrides.
 

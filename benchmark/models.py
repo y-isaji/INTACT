@@ -9,12 +9,12 @@ from typing import Any
 
 import numpy as np
 
-from .countlv_runtime import (
-    COUNTLV_MODELS,
-    advance_countlv,
-    initialize_countlv,
-    prepare_countlv_data,
-    reconstruct_countlv,
+from .intact_runtime import (
+    INTACT_MODELS,
+    advance_intact,
+    initialize_intact,
+    prepare_intact_data,
+    reconstruct_intact,
 )
 
 
@@ -129,8 +129,8 @@ def run_model(
             validation_mask,
             validation_objective,
         )
-    if name in COUNTLV_MODELS:
-        return _run_countlv(
+    if name in INTACT_MODELS:
+        return _run_intact(
             name,
             values,
             train_observed,
@@ -408,7 +408,7 @@ def _pypots_input(
     return padded.reshape(count, window, feature_count), time_count, (0,), window
 
 
-def _run_countlv(
+def _run_intact(
     name: str,
     values: np.ndarray,
     train_observed: np.ndarray,
@@ -418,22 +418,22 @@ def _run_countlv(
     seasonality: np.ndarray | None,
     feature_coordinates: np.ndarray | None,
 ) -> ModelResult:
-    prepared = prepare_countlv_data(
+    prepared = prepare_intact_data(
         values, train_observed, seasonality, feature_coordinates
     )
     started = time.perf_counter()
-    state = initialize_countlv(
+    state = initialize_intact(
         name, prepared.train_data, params, seed, threads
     )
     for index in range(int(params["warmup"])):
-        advance_countlv(state, prepared.train_data, params, "warmup", index)
+        advance_intact(state, prepared.train_data, params, "warmup", index)
     for index in range(int(params["iteration"])):
-        advance_countlv(state, prepared.train_data, params, "iteration", index)
+        advance_intact(state, prepared.train_data, params, "iteration", index)
     state.model = state.module.normalize(state.model)
     train_seconds = time.perf_counter() - started
 
     started = time.perf_counter()
-    vector, _ = reconstruct_countlv(state, prepared.full_data)
+    vector, _ = reconstruct_intact(state, prepared.full_data)
     prediction = prepared.restore_prediction(vector)
     return ModelResult(
         prediction,

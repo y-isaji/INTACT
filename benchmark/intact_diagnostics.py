@@ -1,4 +1,4 @@
-"""Convergence and scalability measurements for CountLV on Wikipedia data."""
+"""Convergence and scalability measurements for Intact on Wikipedia data."""
 
 from __future__ import annotations
 
@@ -18,13 +18,13 @@ import numpy as np
 from scipy.special import gammaln
 
 from .config import ModelConfig, ROOT
-from .countlv_runtime import (
-    advance_countlv,
-    countlv_eta,
-    initialize_countlv,
-    merged_countlv_params,
-    prepare_countlv_data,
-    reconstruct_countlv,
+from .intact_runtime import (
+    advance_intact,
+    intact_eta,
+    initialize_intact,
+    merged_intact_params,
+    prepare_intact_data,
+    reconstruct_intact,
 )
 from .data import MatrixData, load_matrix
 from .results import append_result, load_results
@@ -84,7 +84,7 @@ def _parse_seeds(raw: dict[str, Any]) -> tuple[int, ...]:
     return seeds
 
 
-def _parse_countlv_models(
+def _parse_intact_models(
     raw: dict[str, Any],
     default_overrides: dict[str, Any] | None = None,
 ) -> tuple[ModelConfig, ...]:
@@ -99,7 +99,7 @@ def _parse_countlv_models(
             raise ValueError("each model must be a name or an object with 'name'")
         if default_overrides is not None:
             overrides = {**default_overrides, **overrides}
-        models.append(ModelConfig(name, merged_countlv_params(name, overrides)))
+        models.append(ModelConfig(name, merged_intact_params(name, overrides)))
     if not models:
         raise ValueError("'models' must not be empty")
     if len({model.name for model in models}) != len(models):
@@ -136,11 +136,11 @@ def load_convergence_config(path: str | Path) -> ConvergenceConfig:
         raise ValueError("'threads' must be positive")
     return ConvergenceConfig(
         dataset=str(_resolve_path(raw["dataset"])),
-        models=_parse_countlv_models(raw),
+        models=_parse_intact_models(raw),
         output=_resolve_path(
             raw.get(
                 "output",
-                "outputs/countlv-diagnostics/convergence.json",
+                "outputs/intact-diagnostics/convergence.json",
             )
         ),
         seeds=_parse_seeds(raw),
@@ -172,7 +172,7 @@ def load_scalability_config(path: str | Path) -> ScalabilityConfig:
 
     return ScalabilityConfig(
         dataset=str(_resolve_path(raw["dataset"])),
-        models=_parse_countlv_models(
+        models=_parse_intact_models(
             raw,
             # Scalability measures the distribution of individual ``iter``
             # calls. One hundred calls gives a useful timing sample without
@@ -182,7 +182,7 @@ def load_scalability_config(path: str | Path) -> ScalabilityConfig:
         output=_resolve_path(
             raw.get(
                 "output",
-                "outputs/countlv-diagnostics/scalability.json",
+                "outputs/intact-diagnostics/scalability.json",
             )
         ),
         seeds=_parse_seeds(raw),
@@ -210,7 +210,7 @@ def _load_wikipedia(path: str) -> MatrixData:
     modes = set(data.feature_modes or ())
     if not {"article", "project", "access"} <= modes:
         raise ValueError(
-            "CountLV diagnostic modes require Wikipedia data with "
+            "Intact diagnostic modes require Wikipedia data with "
             "article/project/access columns"
         )
     return data
@@ -367,7 +367,7 @@ def _measure_checkpoint(
     iteration_seconds: float,
 ) -> dict[str, Any]:
     started = time.perf_counter()
-    mean, dispersion = reconstruct_countlv(state, train_data)
+    mean, dispersion = reconstruct_intact(state, train_data)
     metrics = _checkpoint_metrics(name, train_data[1], mean, dispersion)
     return {
         "step": total_step,
@@ -416,18 +416,18 @@ def _convergence_indicators(checkpoints: list[dict[str, Any]]) -> dict[str, Any]
 def _preflight(name: str, prepared: Any, params: dict[str, Any], threads: int) -> None:
     """Compile and start Numba kernels once; this work is intentionally untimed."""
 
-    state = initialize_countlv(name, prepared.train_data, params, 0, threads)
+    state = initialize_intact(name, prepared.train_data, params, 0, threads)
     if int(params["warmup"]) > 0:
-        advance_countlv(state, prepared.train_data, params, "warmup", 0)
+        advance_intact(state, prepared.train_data, params, "warmup", 0)
     if int(params["iteration"]) > 0:
-        advance_countlv(state, prepared.train_data, params, "iteration", 0)
-    reconstruct_countlv(state, prepared.train_data)
+        advance_intact(state, prepared.train_data, params, "iteration", 0)
+    reconstruct_intact(state, prepared.train_data)
 
 
 def run_convergence(config: ConvergenceConfig) -> tuple[int, int]:
     data = _load_wikipedia(config.dataset)
     observed = np.isfinite(data.values)
-    prepared = prepare_countlv_data(
+    prepared = prepare_intact_data(
         data.values, observed, data.seasonality, data.feature_coordinates
     )
     existing = _validate_output(config.output, "convergence")
@@ -459,7 +459,7 @@ def run_convergence(config: ConvergenceConfig) -> tuple[int, int]:
                     preflight_done.add(preflight_key)
 
                 setup_started = time.perf_counter()
-                state = initialize_countlv(
+                state = initialize_intact(
                     model.name,
                     prepared.train_data,
                     model.params,
@@ -492,7 +492,7 @@ def run_convergence(config: ConvergenceConfig) -> tuple[int, int]:
                         phase = "iteration"
                         phase_index = total_index - warmup_count
                     started = time.perf_counter()
-                    eta = advance_countlv(
+                    eta = advance_intact(
                         state,
                         prepared.train_data,
                         model.params,
@@ -633,7 +633,7 @@ def _prepare_case(
         else data.feature_coordinates[:feature_end]
     )
     started = time.perf_counter()
-    prepared = prepare_countlv_data(
+    prepared = prepare_intact_data(
         values, np.isfinite(values), seasonality, coordinates
     )
     return prepared, time.perf_counter() - started
@@ -674,13 +674,13 @@ def _measure_scalability_training(
     threads: int,
 ) -> dict[str, Any]:
     started = time.perf_counter()
-    state = initialize_countlv(name, prepared.train_data, params, seed, threads)
+    state = initialize_intact(name, prepared.train_data, params, seed, threads)
     setup_seconds = time.perf_counter() - started
 
     warmup_seconds = 0.0
     for index in range(int(params["warmup"])):
         started = time.perf_counter()
-        advance_countlv(state, prepared.train_data, params, "warmup", index)
+        advance_intact(state, prepared.train_data, params, "warmup", index)
         warmup_seconds += time.perf_counter() - started
 
     iteration_samples: list[float] = []
@@ -688,8 +688,8 @@ def _measure_scalability_training(
     fraction = float(params.get("frac", 0.1))
     for index in range(int(params["iteration"])):
         # Compute the schedule outside the timed section so the measurement is
-        # the wall-clock cost of one CountLV ``module.iter`` update.
-        eta = countlv_eta(params, "iteration", index)
+        # the wall-clock cost of one Intact ``module.iter`` update.
+        eta = intact_eta(params, "iteration", index)
         started_ns = time.perf_counter_ns()
         state.model = iteration_function(
             prepared.train_data,

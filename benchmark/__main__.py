@@ -6,7 +6,7 @@ import argparse
 import sys
 
 from .config import load_experiments
-from .countlv_diagnostics import (
+from .intact_diagnostics import (
     load_convergence_config,
     load_scalability_config,
     run_convergence,
