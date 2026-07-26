@@ -1,4 +1,4 @@
-"""Convergence and scalability measurements for Intact on Wikipedia data."""
+"""Convergence and scalability measurements for INTACT on Wikipedia data."""
 
 from __future__ import annotations
 
@@ -210,7 +210,7 @@ def _load_wikipedia(path: str) -> MatrixData:
     modes = set(data.feature_modes or ())
     if not {"article", "project", "access"} <= modes:
         raise ValueError(
-            "Intact diagnostic modes require Wikipedia data with "
+            "INTACT diagnostic modes require Wikipedia data with "
             "article/project/access columns"
         )
     return data
@@ -688,7 +688,7 @@ def _measure_scalability_training(
     fraction = float(params.get("frac", 0.1))
     for index in range(int(params["iteration"])):
         # Compute the schedule outside the timed section so the measurement is
-        # the wall-clock cost of one Intact ``module.iter`` update.
+        # the wall-clock cost of one INTACT ``module.iter`` update.
         eta = intact_eta(params, "iteration", index)
         started_ns = time.perf_counter_ns()
         state.model = iteration_function(

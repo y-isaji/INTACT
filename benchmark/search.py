@@ -342,7 +342,7 @@ def optimize(
             return objective(params)
         except Exception as error:
             # Some model configurations can become numerically unstable (for
-            # example, high-rank Intact trials). Treat those configurations
+            # example, high-rank INTACT trials). Treat those configurations
             # as failed trials and let Optuna continue searching.
             error_detail = (type(error).__name__, str(error))
             last_error = error_detail

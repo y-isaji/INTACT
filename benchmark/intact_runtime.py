@@ -1,4 +1,4 @@
-"""Shared Intact data preparation and optimizer runtime helpers."""
+"""Shared INTACT data preparation and optimizer runtime helpers."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from typing import Any
 import numpy as np
 
 
-INTACT_MODELS = {"pomodel", "nbmodel"}
+SUPPORTED_MODELS = {"pomodel", "nbmodel"}
 
-DEFAULT_INTACT_PARAMS: dict[str, dict[str, Any]] = {
+DEFAULT_MODEL_PARAMS: dict[str, dict[str, Any]] = {
     "pomodel": {
         "c_rank": 10,
         "z_rank": 10,
@@ -41,15 +41,15 @@ DEFAULT_INTACT_PARAMS: dict[str, dict[str, Any]] = {
 }
 
 
-IntactData = tuple[np.ndarray, np.ndarray, np.ndarray]
+TensorData = tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
 @dataclass(frozen=True)
-class PreparedIntactData:
-    """Intact tensors plus the coordinates needed to restore matrix output."""
+class PreparedData:
+    """INTACT tensors plus the coordinates needed to restore matrix output."""
 
-    full_data: IntactData
-    train_data: IntactData
+    full_data: TensorData
+    train_data: TensorData
     feature_coordinates: np.ndarray
     mode_count: int
     values_shape: tuple[int, int]
@@ -69,7 +69,7 @@ class PreparedIntactData:
 
 
 @dataclass
-class IntactState:
+class OptimizerState:
     """Mutable optimizer state used by the regular and diagnostic runners."""
 
     name: str
@@ -80,8 +80,8 @@ class IntactState:
 
 
 def validate_intact_params(name: str, params: dict[str, Any]) -> None:
-    if name not in INTACT_MODELS:
-        raise ValueError(f"unsupported Intact model: {name}")
+    if name not in SUPPORTED_MODELS:
+        raise ValueError(f"unsupported INTACT model: {name}")
     required = {
         "c_rank",
         "z_rank",
@@ -119,9 +119,9 @@ def validate_intact_params(name: str, params: dict[str, Any]) -> None:
 
 
 def merged_intact_params(name: str, overrides: dict[str, Any]) -> dict[str, Any]:
-    if name not in INTACT_MODELS:
+    if name not in SUPPORTED_MODELS:
         raise ValueError(f"diagnostic modes only support pomodel/nbmodel: {name}")
-    params = {**DEFAULT_INTACT_PARAMS[name], **overrides}
+    params = {**DEFAULT_MODEL_PARAMS[name], **overrides}
     validate_intact_params(name, params)
     return params
 
@@ -131,8 +131,8 @@ def prepare_intact_data(
     train_observed: np.ndarray,
     seasonality: np.ndarray | None,
     feature_coordinates: np.ndarray | None,
-) -> PreparedIntactData:
-    """Convert a time-by-feature matrix into Intact's sparse tensor format."""
+) -> PreparedData:
+    """Convert a time-by-feature matrix into INTACT's sparse tensor format."""
 
     import pandas as pd
 
@@ -149,7 +149,7 @@ def prepare_intact_data(
 
     time_count, feature_count = values.shape
     if time_count == 0 or feature_count == 0:
-        raise ValueError("Intact data must have non-empty time and feature axes")
+        raise ValueError("INTACT data must have non-empty time and feature axes")
     if feature_coordinates is None:
         coordinates = np.arange(feature_count, dtype=np.int64)[:, None]
     else:
@@ -161,7 +161,7 @@ def prepare_intact_data(
         if np.any(coordinates < 0):
             raise ValueError("feature_coordinates must be non-negative")
         # A feature subset may retain category codes from the full dataset.
-        # Intact/pandas codes are local to this run, so make every mode dense.
+        # INTACT/pandas codes are local to this run, so make every mode dense.
         coordinates = np.column_stack(
             [
                 np.unique(coordinates[:, mode], return_inverse=True)[1]
@@ -202,14 +202,14 @@ def prepare_intact_data(
     visible = train_observed.T.reshape(-1)[finite]
     train_series = full_series.loc[visible]
     if full_series.empty:
-        raise ValueError("Intact data has no finite observations")
+        raise ValueError("INTACT data has no finite observations")
     if train_series.empty:
-        raise ValueError("Intact training data has no observations")
+        raise ValueError("INTACT training data has no observations")
 
     full_data = _jit_data(intact.to_dataset(full_series))
     train_raw = _jit_data(intact.to_dataset(train_series))
     train_data = (train_raw[0], train_raw[1], full_data[2])
-    return PreparedIntactData(
+    return PreparedData(
         full_data=full_data,
         train_data=train_data,
         feature_coordinates=coordinates,
@@ -220,11 +220,11 @@ def prepare_intact_data(
 
 def initialize_intact(
     name: str,
-    data: IntactData,
+    data: TensorData,
     params: dict[str, Any],
     seed: int,
     threads: int,
-) -> IntactState:
+) -> OptimizerState:
     import numba
 
     import intact
@@ -259,7 +259,7 @@ def initialize_intact(
             lamb=float(params["lamb"]),
             rng=rng,
         )
-    return IntactState(
+    return OptimizerState(
         name=name,
         module=module,
         model=model,
@@ -276,13 +276,13 @@ def intact_eta(params: dict[str, Any], phase: str, phase_index: int) -> float:
         eta_0 = float(params["eta_0"])
         decay = float(params["decay"])
     else:
-        raise ValueError(f"unknown Intact optimizer phase: {phase}")
+        raise ValueError(f"unknown INTACT optimizer phase: {phase}")
     return eta_0 * decay / (phase_index + decay)
 
 
 def advance_intact(
-    state: IntactState,
-    data: IntactData,
+    state: OptimizerState,
+    data: TensorData,
     params: dict[str, Any],
     phase: str,
     phase_index: int,
@@ -295,13 +295,13 @@ def advance_intact(
 
 
 def apply_intact_step(
-    state: IntactState,
-    data: IntactData,
+    state: OptimizerState,
+    data: TensorData,
     params: dict[str, Any],
     phase: str,
     eta: float,
 ) -> None:
-    """Apply one Intact step with a precomputed learning rate."""
+    """Apply one INTACT step with a precomputed learning rate."""
 
     function = state.module.warmup if phase == "warmup" else state.module.iter
     state.model = function(
@@ -315,7 +315,7 @@ def apply_intact_step(
 
 
 def reconstruct_intact(
-    state: IntactState, data: IntactData
+    state: OptimizerState, data: TensorData
 ) -> tuple[np.ndarray, np.ndarray | None]:
     reconstructed = state.module.reconst(data, state.model)
     if state.name == "nbmodel":
@@ -326,7 +326,7 @@ def reconstruct_intact(
 
 def _jit_data(
     value: tuple[np.ndarray, np.ndarray, np.ndarray],
-) -> IntactData:
+) -> TensorData:
     index, count, shape = value
     index = np.ascontiguousarray(index, dtype=np.int64)
     count = np.ascontiguousarray(count, dtype=np.float64)

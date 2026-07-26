@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 
 from .intact_runtime import (
-    INTACT_MODELS,
+    SUPPORTED_MODELS,
     advance_intact,
     initialize_intact,
     prepare_intact_data,
@@ -129,7 +129,7 @@ def run_model(
             validation_mask,
             validation_objective,
         )
-    if name in INTACT_MODELS:
+    if name in SUPPORTED_MODELS:
         return _run_intact(
             name,
             values,

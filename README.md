@@ -1,8 +1,8 @@
-# Intact Preview
+# INTACT Preview
 
-Intact provides count time-series factorization and imputation models. The
-repository includes the Poisson and negative-binomial Intact implementations,
-example notebooks, and a benchmark that compares Intact with PyPOTS models.
+INTACT provides count time-series factorization and imputation models. The
+repository includes the Poisson and negative-binomial INTACT implementations,
+example notebooks, and a benchmark that compares INTACT with PyPOTS models.
 
 ## TL;DR
 
@@ -30,7 +30,7 @@ Open `example/download.ipynb` to fetch Wikipedia data. Open
 
 | Path | Contents |
 | --- | --- |
-| `intact/` | Intact model code, latent-factor optimization, and data conversion |
+| `intact/` | INTACT model code, latent-factor optimization, and data conversion |
 | `dataset/` | Dataset loaders and the Wikimedia pageview downloader |
 | `example/` | Notebooks for downloading data, fitting `nbmodel`, and plotting results |
 | `benchmark/` | Experiment configuration, masking, tuning, evaluation, metrics, and diagnostics |
@@ -77,10 +77,10 @@ The repository already contains:
 
 ### `example/visualize.ipynb`
 
-This notebook demonstrates the negative-binomial Intact workflow:
+This notebook demonstrates the negative-binomial INTACT workflow:
 
 1. Load the airplane pageview data and add day-of-week seasonality.
-2. Convert the pandas series to Intact's sparse tensor representation.
+2. Convert the pandas series to INTACT's sparse tensor representation.
 3. Initialize `intact.nbmodel` and compile its Numba kernels.
 4. Run warmup and optimization iterations.
 5. Plot the latent state, factor components, core matrix, and reconstructed
@@ -110,18 +110,18 @@ The benchmark accepts three input layouts:
 - A generic CSV whose first column contains time labels and whose remaining
   columns contain non-negative numeric values
 
-Wikipedia data keeps article, language, and access as separate Intact tensor
+Wikipedia data keeps article, language, and access as separate INTACT tensor
 modes. The loader also derives day-of-week seasonality.
 
 ### Models
 
 `benchmark/models.py` supplies adapters for the PyPOTS imputers and both
-Intact models:
+INTACT models:
 
 - PyPOTS: `Mean`, `Median`, `Lerp`, `LOCF`, `TRMF`, `DLinear`, `SAITS`,
   `ImputeFormer`, `BRITS`, `CSDI`, `TimesNet`, `PatchTST`, `GRUD`,
   `ModernTCN`, `TimeMixerPP`, `TimeLLM`, and `MOMENT`
-- Intact: `pomodel` and `nbmodel`
+- INTACT: `pomodel` and `nbmodel`
 
 `config/model-space.json` defines the included search spaces and fixed model
 arguments. Use a model object to replace selected arguments with fixed values:
@@ -167,7 +167,7 @@ Important fields:
 | `validation_rate` | Validation fraction |
 | `objective` | Tuning objective: `MAE`, `RMSE`, or `idiv` |
 | `device` | Default PyTorch device, such as `cpu`, `cuda`, or `mps` |
-| `threads` | Numba thread count for Intact |
+| `threads` | Numba thread count for INTACT |
 | `tuning_devices` | One device per tuning split for parallel tuning |
 | `run_devices` | Device pool for parallel evaluation |
 | `run_after_tune` | Run evaluation after tuning |
@@ -232,7 +232,7 @@ The writers replace JSON files atomically. A repeated command skips run IDs
 that the output file already contains, so you can resume an interrupted
 experiment with the same command.
 
-### Intact diagnostics
+### INTACT diagnostics
 
 The CLI also exposes two Wikipedia-specific diagnostic modes:
 
@@ -243,7 +243,7 @@ python -m benchmark scalability path/to/scalability.json
 
 `convergence` records Poisson or negative-binomial loss, reconstruction
 metrics, and optimizer timing at selected SGD checkpoints. `scalability`
-measures Intact iteration time across thread counts, feature counts, and time
+measures INTACT iteration time across thread counts, feature counts, and time
 lengths. Diagnostic JSON files require a Wikipedia dataset path and accept
 `pomodel` or `nbmodel` parameter overrides.
 
