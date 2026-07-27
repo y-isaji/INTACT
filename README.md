@@ -110,6 +110,8 @@ The benchmark accepts three input layouts:
 - A generic CSV whose first column contains time labels and whose remaining
   columns contain non-negative numeric values
 
+For Google Trends data, contact Google for Google Trends Research API.
+
 Wikipedia data keeps article, language, and access as separate INTACT tensor
 modes. The loader also derives day-of-week seasonality.
 
