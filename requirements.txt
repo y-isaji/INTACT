@@ -7,7 +7,7 @@ scipy==1.16.1
 # Benchmarking and model implementations
 optuna==4.7.0
 pypots==1.5
-torch==2.8.0
+torch==2.6.0
 
 # Dataset download and progress reporting
 requests==2.32.5
